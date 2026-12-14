@@ -43,10 +43,11 @@ CAST = {  # capture id -> (source folder, rig symbol, display name)
     'christy': ('christy', 'Christy', 'Christy'),
     'pretty': ('Ama_pretty', 'Ama', 'Ama Pretty'),  # new master with views (Nov 2026)
     'etoo': ('Etoo', 'Ebo', 'Etoo'),  # new character with views (Nov 2026; the symbol is named Ebo in his file)
-    'konka': ('konka', 'Symbol 2', 'Konka'),  # pose library: one drawn pose per frame
+    'konka': ('Konka_rig', 'Obuor', 'Konka'),  # full rig with views (cast/masters/Konka_rig.fla, Nov 2026)
     'boss': ('obuor_boss', 'Obuor tricker', 'Boss'),  # Obuor in a suit (cast/masters/obuor_boss.fla)
 }
-POSE_LIBRARY = {'konka'}
+RIG_DATA = {'konka': 'konka_rig.json'}  # cast id -> src/cast/data file, where they differ
+POSE_LIBRARY: set = set()  # konka01's old pose library (folder 'konka', 'Symbol 2') is retired
 LAYER_ORDER = ['konka', 'ebo', 'etoo', 'christy', 'pretty', 'mica', 'ama', 'boss', 'obuor']  # top → bottom
 FONT_HEAVY = 'Arial-Black'
 FONT_BOLD = 'Arial-BoldMT'
@@ -477,11 +478,49 @@ def circle(cx, cy, r):
         pts.append(('Q', cx + k * math.cos(am), cy + k * math.sin(am), cx + r * math.cos(a1), cy + r * math.sin(a1)))
     return pts
 
+def arc_quads(p0, rx, ry, phi_deg, large, sweep, p1):
+    """An SVG elliptical arc (endpoint form) as quadratic segments of at most 45 degrees."""
+    if p0 == p1:
+        return []
+    rx, ry = abs(rx), abs(ry)
+    if rx == 0 or ry == 0:
+        return [('L', *p1)]
+    phi = math.radians(phi_deg)
+    cp, sp = math.cos(phi), math.sin(phi)
+    dx, dy = (p0[0] - p1[0]) / 2, (p0[1] - p1[1]) / 2
+    x1, y1 = cp * dx + sp * dy, -sp * dx + cp * dy
+    lam = x1 * x1 / (rx * rx) + y1 * y1 / (ry * ry)
+    if lam > 1:
+        rx, ry = rx * math.sqrt(lam), ry * math.sqrt(lam)
+    num = rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1
+    den = rx * rx * y1 * y1 + ry * ry * x1 * x1
+    co = math.sqrt(max(0.0, num / den)) * (-1 if large == sweep else 1)
+    cx1, cy1 = co * rx * y1 / ry, -co * ry * x1 / rx
+    cx = cp * cx1 - sp * cy1 + (p0[0] + p1[0]) / 2
+    cy = sp * cx1 + cp * cy1 + (p0[1] + p1[1]) / 2
+    ang = lambda ux, uy: math.atan2(uy, ux)
+    t0 = ang((x1 - cx1) / rx, (y1 - cy1) / ry)
+    dt = ang((-x1 - cx1) / rx, (-y1 - cy1) / ry) - t0
+    if sweep and dt < 0:
+        dt += 2 * math.pi
+    elif not sweep and dt > 0:
+        dt -= 2 * math.pi
+    n = max(1, math.ceil(abs(dt) / (math.pi / 4)))
+    h = dt / n
+    pt = lambda t, k=1.0: (cx + k * (rx * math.cos(t) * cp - ry * math.sin(t) * sp), cy + k * (rx * math.cos(t) * sp + ry * math.sin(t) * cp))
+    out = []
+    for i in range(n):
+        a, b = t0 + i * h, t0 + (i + 1) * h
+        c = pt((a + b) / 2, 1 / math.cos(h / 2))
+        out.append(('Q', *c, *(p1 if i == n - 1 else pt(b))))
+    return out
+
 def path_d(d):
-    """M/L/H/V/Q/T/C/Z (absolute and relative) → segment list. Cubics become two quads; T reflects the last quad control."""
-    toks = re.findall(r'[MLHVQTCZmlhvqtcz]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?', d)
+    """M/L/H/V/Q/T/C/A/Z (absolute and relative) → segment list. Cubics become two quads; T reflects the last quad control;
+    arcs become quads of at most 45 degrees each."""
+    toks = re.findall(r'[MLHVQTCAZmlhvqtcaz]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?', d)
     segs, i, cur, start, cmd, ctrl = [], 0, (0.0, 0.0), (0.0, 0.0), None, None
-    nargs = {'M': 2, 'L': 2, 'H': 1, 'V': 1, 'Q': 4, 'T': 2, 'C': 6}
+    nargs = {'M': 2, 'L': 2, 'H': 1, 'V': 1, 'Q': 4, 'T': 2, 'C': 6, 'A': 7}
     while i < len(toks):
         tk = toks[i]
         if tk.isalpha():
@@ -503,6 +542,12 @@ def path_d(d):
         elif C == 'V':
             v = [cur[0], v[0] + oy]
             C, rel = 'L', False
+        elif C == 'A':
+            ctrl = None
+            end = (v[5] + ox, v[6] + oy)
+            segs += arc_quads(cur, v[0], v[1], v[2], int(v[3]), int(v[4]), end)
+            cur = end
+            continue
         pts = [(v[k] + ox, v[k + 1] + oy) for k in range(0, len(v), 2)]
         if C not in 'QT':
             ctrl = None
@@ -782,7 +827,7 @@ def main(capture_path, bg_dir, cast_src, out_fla, work, svg_dir=None, voice=None
             off = 0
         else:
             try:
-                n_views = int(json.load(open(Path(__file__).resolve().parents[2] / 'src' / 'cast' / 'data' / f'{who}.json')).get('views') or 1)
+                n_views = int(json.load(open(Path(__file__).resolve().parents[2] / 'src' / 'cast' / 'data' / RIG_DATA.get(who, f'{who}.json'))).get('views') or 1)
             except (OSError, ValueError):
                 n_views = 1
             off = build_anim_symbol(lib, rig_el, rename[rig_sym], anim_name, recs, total, n_views)

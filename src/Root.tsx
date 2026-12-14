@@ -39,6 +39,7 @@ import {Ep13Props} from './series/ep13props';
 import {ViewTest} from './series/viewtest';
 import {EgyptSheet} from './series/egyptsheet';
 import {Ep13V3Board} from './series/ep13v3';
+import {EboEgypt01, EG1_DURATION, EG1_W, EG1_H} from './series/egypt01';
 import {EboHandsSheet} from './cast/hands';
 import {EboContactSheet} from './cast/ContactSheet';
 import {EboEp05, EP05_DURATION, EP05_W, EP05_H} from './series/ep05';
@@ -120,6 +121,7 @@ export const RemotionRoot: React.FC = () => (
   <Composition id="Ep11-Board" component={Ep11Board} durationInFrames={EP11_BOARD_PANELS} fps={30} width={1080} height={1920} />
   <Composition id="EboTeachesMoney-Ep11" component={EboEp11} durationInFrames={EP11_DURATION} fps={30} width={EP11_W} height={EP11_H} />
   <Composition id="Ep12-Board" component={Ep12Board} durationInFrames={EP12_BOARD_PANELS} fps={30} width={1080} height={1920} />
+  <Composition id="EboTeachesMoney-Egypt01" component={EboEgypt01} durationInFrames={EG1_DURATION} fps={30} width={EG1_W} height={EG1_H} />
   <Composition id="EboTeachesMoney-Ep13" component={EboEp13} durationInFrames={EP13_DURATION} fps={30} width={EP13_W} height={EP13_H} />
   <Composition id="Ep13-V3Board" component={Ep13V3Board} durationInFrames={46} fps={30} width={1080} height={1920} />
   <Composition id="EgyptSheet" component={EgyptSheet} durationInFrames={5} fps={30} width={1080} height={1920} />

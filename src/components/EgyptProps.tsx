@@ -256,3 +256,25 @@ export const NileVillageSet: React.FC = () => (
     <Piece name="Reeds">{Array.from({length: 14}, (_, i) => <path key={i} d={`M ${560 + i * 30} 1150 q ${(i % 3) * 8 - 8} -90 ${(i % 2) * 14 - 7} -160`} stroke="#6F9A4A" strokeWidth={7} fill="none" strokeLinecap="round" />)}</Piece>
   </g>
 );
+
+/** Linen curtains drawn across the frame (the procedure stays off-screen): `c` 0 = open, 1 = closed. */
+const DrawnCurtainDrawing: React.FC<{c?: number}> = ({c = 1}) => {
+  const w = 300 + 260 * c;
+  return (
+    <g>
+      <path d={`M -300 240 L ${-300 + w + 300} 240 Q ${w - 40} 900 ${w} 1920 L -300 1920 Z`} fill="#F7F1E2" {...ln} />
+      <path d={`M 1380 240 L ${1080 - w} 240 Q ${1120 - w} 900 ${1080 - w} 1920 L 1380 1920 Z`} fill="#F7F1E2" {...ln} />
+      {[0.3, 0.6].map((k) => <path key={k} d={`M ${-300 + (w + 300) * k} 260 L ${-300 + (w + 300) * k} 1900 M ${1380 - (w + 300) * k} 260 L ${1380 - (w + 300) * k} 1900`} {...thin} opacity={0.35} />)}
+      <path d="M -300 240 L 1380 240" stroke={GOLD} strokeWidth={30} />
+    </g>
+  );
+};
+export const DrawnCurtain = prop('DrawnCurtain', DrawnCurtainDrawing);
+/** Sun rays behind the throne (the pharaoh as a living god): marks only. */
+const GodRaysDrawing: React.FC<{x?: number; y?: number}> = ({x = 540, y = 760}) => (
+  <g transform={`translate(${x} ${y})`}>
+    {Array.from({length: 12}, (_, i) => <path key={i} d="M 0 -260 L -40 -620 L 40 -620 Z" fill="#FFE27A" {...thin} transform={`rotate(${i * 30})`} />)}
+    <circle r={250} fill="#FFD66B" {...ln} />
+  </g>
+);
+export const GodRays = prop('GodRays', GodRaysDrawing);
